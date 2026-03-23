@@ -3,54 +3,66 @@
 // ═══════════════════════════════════════════════════════════
 
 // ─── AUTH GUARD ──────────────────────────────────────────────
-if (!Auth.requireAuth()) throw new Error('Redirect');
+if (!Auth.requireAuth()) throw new Error("Redirect");
 
 // ─── STATE ───────────────────────────────────────────────────
 let allDisplays = [];
-let selectedColor = '#00ff41';
-let selectedBg = '#000000';
+let selectedColor = "#00ff41";
+let selectedBg = "#000000";
 let deleteTargetId = null;
 let socket = null;
 let activityCount = 0;
 
 // ─── SECTION NAVIGATION ──────────────────────────────────────
 const sectionTitles = {
-  dashboard: 'Dashboard',
-  displays: 'Display Management',
-  simulator: 'Live Simulator',
-  compose: 'Compose Message',
-  schedule: 'Scheduled Broadcasts',
-  logs: 'Message Logs',
-  activity: 'Activity Log',
+  dashboard: "Dashboard",
+  displays: "Display Management",
+  simulator: "Live Simulator",
+  compose: "Compose Message",
+  schedule: "Scheduled Broadcasts",
+  logs: "Message Logs",
+  activity: "Activity Log",
 };
 
 function showSection(id) {
-  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document
+    .querySelectorAll(".section")
+    .forEach((s) => s.classList.remove("active"));
+  document
+    .querySelectorAll(".nav-item")
+    .forEach((n) => n.classList.remove("active"));
 
   const section = document.getElementById(`section-${id}`);
-  if (section) section.classList.add('active');
+  if (section) section.classList.add("active");
 
-  document.querySelectorAll(`[data-section="${id}"]`).forEach(n => n.classList.add('active'));
-  document.getElementById('topbar-title').innerHTML = `<span>${sectionTitles[id] || id}</span>`;
+  document
+    .querySelectorAll(`[data-section="${id}"]`)
+    .forEach((n) => n.classList.add("active"));
+  document.getElementById("topbar-title").innerHTML =
+    `<span>${sectionTitles[id] || id}</span>`;
 
   // Section-specific load
-  if (id === 'displays') loadDisplays();
-  if (id === 'simulator') loadSimulator();
-  if (id === 'compose') loadComposeDisplays();
-  if (id === 'schedule') loadScheduled();
-  if (id === 'logs') loadLogs();
-  if (id === 'activity') loadActivityLogs();
+  if (id === "displays") loadDisplays();
+  if (id === "simulator") loadSimulator();
+  if (id === "compose") loadComposeDisplays();
+  if (id === "schedule") loadScheduled();
+  if (id === "logs") loadLogs();
+  if (id === "activity") loadActivityLogs();
 
   // Reset activity badge when visiting activity
-  if (id === 'activity') {
+  if (id === "activity") {
     activityCount = 0;
-    document.getElementById('activity-badge').textContent = '0';
+    document.getElementById("activity-badge").textContent = "0";
+  }
+
+  // Close the sidebar on mobile after navigation to free up screen space
+  if (window.innerWidth <= 768) {
+    closeSidebar();
   }
 }
 
 // ─── INIT ─────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener("DOMContentLoaded", () => {
   setupUser();
   setupSocket();
   loadStats();
@@ -65,21 +77,27 @@ function setupUser() {
   const user = Auth.user;
   if (!user) return;
 
-  document.getElementById('user-email').textContent = user.email;
-  document.getElementById('user-role').textContent = user.role?.toUpperCase();
-  document.getElementById('user-avatar').textContent = user.email.charAt(0).toUpperCase();
+  document.getElementById("user-email").textContent = user.email;
+  document.getElementById("user-role").textContent = user.role?.toUpperCase();
+  document.getElementById("user-avatar").textContent = user.email
+    .charAt(0)
+    .toUpperCase();
 }
 
 function applyRoleUI() {
   if (Auth.isAdmin()) {
-    document.querySelectorAll('.admin-only').forEach(el => el.classList.add('visible'));
+    document
+      .querySelectorAll(".admin-only")
+      .forEach((el) => el.classList.add("visible"));
   }
 }
 
 // ─── LIVE CLOCK ───────────────────────────────────────────────
 function startClock() {
-  const el = document.getElementById('live-clock');
-  const update = () => { if (el) el.textContent = new Date().toLocaleTimeString('en-ZA'); };
+  const el = document.getElementById("live-clock");
+  const update = () => {
+    if (el) el.textContent = new Date().toLocaleTimeString("en-ZA");
+  };
   update();
   setInterval(update, 1000);
 }
@@ -88,23 +106,33 @@ function startClock() {
 function setupSocket() {
   socket = io();
 
-  socket.on('connect', () => {
+  socket.on("connect", () => {
     setSocketStatus(true);
-    addActivityItem({ action: 'Socket Connected', details: `ID: ${socket.id}`, severity: 'success', timestamp: new Date() });
+    addActivityItem({
+      action: "Socket Connected",
+      details: `ID: ${socket.id}`,
+      severity: "success",
+      timestamp: new Date(),
+    });
   });
 
-  socket.on('disconnect', () => {
+  socket.on("disconnect", () => {
     setSocketStatus(false);
-    addActivityItem({ action: 'Socket Disconnected', details: 'Connection lost — reconnecting...', severity: 'error', timestamp: new Date() });
+    addActivityItem({
+      action: "Socket Disconnected",
+      details: "Connection lost — reconnecting...",
+      severity: "error",
+      timestamp: new Date(),
+    });
   });
 
-  socket.on('activity:new', (data) => {
+  socket.on("activity:new", (data) => {
     addActivityItem(data);
     activityCount++;
-    document.getElementById('activity-badge').textContent = activityCount;
+    document.getElementById("activity-badge").textContent = activityCount;
   });
 
-  socket.on('display:created', (display) => {
+  socket.on("display:created", (display) => {
     allDisplays.unshift(display);
     renderDisplayGrid();
     loadSimulator();
@@ -112,8 +140,8 @@ function setupSocket() {
     updateDisplayBadge();
   });
 
-  socket.on('display:updated', (display) => {
-    const idx = allDisplays.findIndex(d => d._id === display._id);
+  socket.on("display:updated", (display) => {
+    const idx = allDisplays.findIndex((d) => d._id === display._id);
     if (idx >= 0) allDisplays[idx] = display;
     else allDisplays.unshift(display);
     renderDisplayGrid();
@@ -121,74 +149,78 @@ function setupSocket() {
     updateSimulatorStatus(display);
   });
 
-  socket.on('display:deleted', ({ id }) => {
-    allDisplays = allDisplays.filter(d => d._id !== id);
+  socket.on("display:deleted", ({ id }) => {
+    allDisplays = allDisplays.filter((d) => d._id !== id);
     renderDisplayGrid();
     loadStats();
     updateDisplayBadge();
   });
 
-  socket.on('message:scheduled', () => {
+  socket.on("message:scheduled", () => {
     loadStats();
     loadScheduled();
   });
 }
 
 function setSocketStatus(online) {
-  const dot = document.getElementById('socket-dot');
-  const text = document.getElementById('socket-status');
+  const dot = document.getElementById("socket-dot");
+  const text = document.getElementById("socket-status");
   if (online) {
-    dot.classList.add('online');
-    text.textContent = 'System Online';
+    dot.classList.add("online");
+    text.textContent = "System Online";
   } else {
-    dot.classList.remove('online');
-    text.textContent = 'Disconnected';
+    dot.classList.remove("online");
+    text.textContent = "Disconnected";
   }
 }
 
 // ─── STATS ────────────────────────────────────────────────────
 async function loadStats() {
   try {
-    const data = await API.get('/stats');
-    const { totalDisplays, activeDisplays, scheduledMessages, totalMessages } = data.data;
-    document.getElementById('stat-total').textContent = totalDisplays;
-    document.getElementById('stat-active').textContent = activeDisplays;
-    document.getElementById('stat-scheduled').textContent = scheduledMessages;
-    document.getElementById('stat-messages').textContent = totalMessages;
-    document.getElementById('scheduled-badge').textContent = scheduledMessages;
-    document.getElementById('displays-badge').textContent = totalDisplays;
+    const data = await API.get("/stats");
+    const { totalDisplays, activeDisplays, scheduledMessages, totalMessages } =
+      data.data;
+    document.getElementById("stat-total").textContent = totalDisplays;
+    document.getElementById("stat-active").textContent = activeDisplays;
+    document.getElementById("stat-scheduled").textContent = scheduledMessages;
+    document.getElementById("stat-messages").textContent = totalMessages;
+    document.getElementById("scheduled-badge").textContent = scheduledMessages;
+    document.getElementById("displays-badge").textContent = totalDisplays;
   } catch (err) {
-    console.error('Stats load failed:', err);
+    console.error("Stats load failed:", err);
   }
 }
 
 function updateDisplayBadge() {
-  document.getElementById('displays-badge').textContent = allDisplays.length;
+  document.getElementById("displays-badge").textContent = allDisplays.length;
 }
 
 // ─── DASHBOARD DISPLAYS WIDGET ────────────────────────────────
 async function loadDashboardDisplays() {
   try {
-    const data = await API.get('/displays');
+    const data = await API.get("/displays");
     allDisplays = data.data;
     renderDashboardDisplays();
   } catch (err) {
-    document.getElementById('dashboard-displays').innerHTML =
+    document.getElementById("dashboard-displays").innerHTML =
       `<div style="padding:20px;color:var(--red);font-size:13px">Failed to load: ${err.message}</div>`;
   }
 }
 
 function renderDashboardDisplays() {
-  const container = document.getElementById('dashboard-displays');
+  const container = document.getElementById("dashboard-displays");
   if (!allDisplays.length) {
     container.innerHTML = `<div class="empty-state"><p>No displays registered</p></div>`;
     return;
   }
 
-  const rows = allDisplays.slice(0, 5).map(d => `
+  const rows = allDisplays
+    .slice(0, 5)
+    .map(
+      (d) => `
     <div style="display:flex; align-items:center; justify-content:space-between; padding: 10px 16px; border-bottom: 1px solid rgba(0,255,65,0.04); transition: background 0.15s;" onmouseover="this.style.background='var(--green-faint)'" onmouseout="this.style.background='transparent'">
       <div style="display:flex; align-items:center; gap: 10px;">
-        <div style="width:6px;height:6px;border-radius:50%;background:${d.status === 'online' ? 'var(--green)' : d.status === 'maintenance' ? 'var(--amber)' : 'var(--red)'};box-shadow:0 0 6px currentColor;flex-shrink:0"></div>
+        <div style="width:6px;height:6px;border-radius:50%;background:${d.status === "online" ? "var(--green)" : d.status === "maintenance" ? "var(--amber)" : "var(--red)"};box-shadow:0 0 6px currentColor;flex-shrink:0"></div>
         <div>
           <div style="font-size:13px;font-weight:600;color:var(--text-primary)">${d.name}</div>
           <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">${d.location}</div>
@@ -196,10 +228,12 @@ function renderDashboardDisplays() {
       </div>
       <div style="display:flex;align-items:center;gap:8px">
         ${statusBadge(d.status)}
-        <span style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono)">${d.type.replace('_', ' ')}</span>
+        <span style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono)">${d.type.replace("_", " ")}</span>
       </div>
     </div>
-  `).join('');
+  `,
+    )
+    .join("");
 
   container.innerHTML = rows;
 }
@@ -207,34 +241,39 @@ function renderDashboardDisplays() {
 // ─── ACTIVITY WIDGET ──────────────────────────────────────────
 async function loadActivityWidget() {
   try {
-    const data = await API.get('/activity-logs?limit=20');
-    const container = document.getElementById('activity-log-widget');
-    container.innerHTML = '';
-    data.data.slice(0, 10).forEach(log => {
-      addActivityItem({
-        action: log.action,
-        details: log.details,
-        severity: log.severity,
-        timestamp: log.timestamp,
-      }, container);
+    const data = await API.get("/activity-logs?limit=20");
+    const container = document.getElementById("activity-log-widget");
+    container.innerHTML = "";
+    data.data.slice(0, 10).forEach((log) => {
+      addActivityItem(
+        {
+          action: log.action,
+          details: log.details,
+          severity: log.severity,
+          timestamp: log.timestamp,
+        },
+        container,
+      );
     });
-  } catch (err) { console.error('Activity widget load failed:', err); }
+  } catch (err) {
+    console.error("Activity widget load failed:", err);
+  }
 }
 
 function addActivityItem(data, container = null) {
-  const el = document.createElement('div');
-  el.className = `activity-item ${data.severity || 'info'}`;
+  const el = document.createElement("div");
+  el.className = `activity-item ${data.severity || "info"}`;
   el.innerHTML = `
     <div class="activity-dot"></div>
     <div class="activity-content">
       <div class="activity-action">${data.action}</div>
-      <div class="activity-details">${data.details || ''}</div>
+      <div class="activity-details">${data.details || ""}</div>
     </div>
     <div class="activity-time">${Time.timeOnly(data.timestamp)}</div>
   `;
 
   // Add to widget
-  const widget = container || document.getElementById('activity-log-widget');
+  const widget = container || document.getElementById("activity-log-widget");
   if (widget) {
     widget.insertBefore(el, widget.firstChild);
     // Keep max 15 items in widget
@@ -242,35 +281,42 @@ function addActivityItem(data, container = null) {
   }
 
   // Also add to full log if visible
-  const fullLog = document.getElementById('full-activity-log');
+  const fullLog = document.getElementById("full-activity-log");
   if (fullLog && fullLog !== widget) {
     const el2 = el.cloneNode(true);
     fullLog.insertBefore(el2, fullLog.firstChild);
-    while (fullLog.children.length > 100) fullLog.removeChild(fullLog.lastChild);
+    while (fullLog.children.length > 100)
+      fullLog.removeChild(fullLog.lastChild);
   }
 }
 
 // ─── ALL DISPLAYS ────────────────────────────────────────────
 async function loadDisplays() {
   try {
-    const data = await API.get('/displays');
+    const data = await API.get("/displays");
     allDisplays = data.data;
     renderDisplayGrid();
   } catch (err) {
-    Toast.error('Failed to load displays: ' + err.message);
+    Toast.error("Failed to load displays: " + err.message);
   }
 }
 
 function renderDisplayGrid() {
-  const grid = document.getElementById('displays-grid');
+  const grid = document.getElementById("displays-grid");
   if (!grid) return;
 
-  const search = document.getElementById('display-search')?.value.toLowerCase() || '';
-  const statusFilter = document.getElementById('display-status-filter')?.value || '';
-  const typeFilter = document.getElementById('display-type-filter')?.value || '';
+  const search =
+    document.getElementById("display-search")?.value.toLowerCase() || "";
+  const statusFilter =
+    document.getElementById("display-status-filter")?.value || "";
+  const typeFilter =
+    document.getElementById("display-type-filter")?.value || "";
 
-  const filtered = allDisplays.filter(d => {
-    const matchSearch = !search || d.name.toLowerCase().includes(search) || d.location.toLowerCase().includes(search);
+  const filtered = allDisplays.filter((d) => {
+    const matchSearch =
+      !search ||
+      d.name.toLowerCase().includes(search) ||
+      d.location.toLowerCase().includes(search);
     const matchStatus = !statusFilter || d.status === statusFilter;
     const matchType = !typeFilter || d.type === typeFilter;
     return matchSearch && matchStatus && matchType;
@@ -290,18 +336,21 @@ function renderDisplayGrid() {
     return;
   }
 
-  grid.innerHTML = filtered.map(d => displayCard(d)).join('');
+  grid.innerHTML = filtered.map((d) => displayCard(d)).join("");
 
   // Join socket rooms for each display
-  filtered.forEach(d => {
-    if (socket) socket.emit('display:join', d._id);
+  filtered.forEach((d) => {
+    if (socket) socket.emit("display:join", d._id);
   });
 }
 
 function displayCard(d) {
   const typeLabels = {
-    billboard: '📋 Billboard', petrol_price: '⛽ Petrol Board',
-    info_screen: 'ℹ Info Screen', indoor: '🏢 Indoor', outdoor: '🌆 Outdoor',
+    billboard: "📋 Billboard",
+    petrol_price: "⛽ Petrol Board",
+    info_screen: "ℹ Info Screen",
+    indoor: "🏢 Indoor",
+    outdoor: "🌆 Outdoor",
   };
 
   return `
@@ -322,21 +371,21 @@ function displayCard(d) {
           <div class="led-bezel-top">
             <span class="led-display-name">${typeLabels[d.type] || d.type}</span>
             <div class="led-indicator">
-              <div class="led-power-dot ${d.status === 'online' ? 'on' : ''}"></div>
+              <div class="led-power-dot ${d.status === "online" ? "on" : ""}"></div>
               <span style="font-size:9px;color:#444;font-family:var(--font-mono)">LED</span>
             </div>
           </div>
           <div class="led-screen" style="min-height:48px;" id="mini-screen-${d._id}">
             <div class="led-text-container">
-              <div class="led-text" style="color:#${d.status === 'online' ? '00ff41' : d.status === 'maintenance' ? 'ffb800' : '333'}; font-size:16px; animation-duration: ${d.status === 'online' ? '14' : '999'}s;">
-                ${d.status === 'online' ? '● SYSTEM ONLINE — AWAITING BROADCAST ●' : d.status === 'maintenance' ? '⚙ MAINTENANCE MODE' : '○ DISPLAY OFFLINE'}
+              <div class="led-text" style="color:#${d.status === "online" ? "00ff41" : d.status === "maintenance" ? "ffb800" : "333"}; font-size:16px; animation-duration: ${d.status === "online" ? "14" : "999"}s;">
+                ${d.status === "online" ? "● SYSTEM ONLINE — AWAITING BROADCAST ●" : d.status === "maintenance" ? "⚙ MAINTENANCE MODE" : "○ DISPLAY OFFLINE"}
               </div>
             </div>
           </div>
         </div>
 
         <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); font-family:var(--font-mono);">
-          <span>Last seen: ${d.lastSeen ? Time.relative(d.lastSeen) : 'Never'}</span>
+          <span>Last seen: ${d.lastSeen ? Time.relative(d.lastSeen) : "Never"}</span>
           <span>ID: ${d._id.slice(-6)}</span>
         </div>
       </div>
@@ -356,102 +405,105 @@ function displayCard(d) {
   `;
 }
 
-function filterDisplays() { renderDisplayGrid(); }
+function filterDisplays() {
+  renderDisplayGrid();
+}
 
 // ─── SAVE DISPLAY ─────────────────────────────────────────────
 async function saveDisplay() {
-  const btn = document.getElementById('save-display-btn');
-  const id = document.getElementById('edit-display-id').value;
+  const btn = document.getElementById("save-display-btn");
+  const id = document.getElementById("edit-display-id").value;
   const payload = {
-    name: document.getElementById('display-name').value.trim(),
-    location: document.getElementById('display-location').value.trim(),
-    type: document.getElementById('display-type').value,
-    status: document.getElementById('display-status').value,
+    name: document.getElementById("display-name").value.trim(),
+    location: document.getElementById("display-location").value.trim(),
+    type: document.getElementById("display-type").value,
+    status: document.getElementById("display-status").value,
   };
 
   if (!payload.name || !payload.location) {
-    Toast.warning('Please fill in all required fields.');
+    Toast.warning("Please fill in all required fields.");
     return;
   }
 
-  setLoading(btn, true, 'Saving...');
+  setLoading(btn, true, "Saving...");
   try {
     if (id) {
       await API.put(`/displays/${id}`, payload);
-      Toast.success('Display updated successfully!');
+      Toast.success("Display updated successfully!");
     } else {
-      await API.post('/displays', payload);
-      Toast.success('Display created successfully!');
+      await API.post("/displays", payload);
+      Toast.success("Display created successfully!");
     }
-    closeModal('modal-add-display');
+    closeModal("modal-add-display");
     clearDisplayForm();
   } catch (err) {
-    Toast.error('Failed to save display: ' + err.message);
+    Toast.error("Failed to save display: " + err.message);
   } finally {
-    setLoading(btn, false, 'Save Display');
+    setLoading(btn, false, "Save Display");
   }
 }
 
 function editDisplay(id) {
-  const d = allDisplays.find(d => d._id === id);
+  const d = allDisplays.find((d) => d._id === id);
   if (!d) return;
 
-  document.getElementById('edit-display-id').value = d._id;
-  document.getElementById('display-name').value = d.name;
-  document.getElementById('display-location').value = d.location;
-  document.getElementById('display-type').value = d.type;
-  document.getElementById('display-status').value = d.status;
-  document.getElementById('display-modal-title').textContent = 'Edit Display';
+  document.getElementById("edit-display-id").value = d._id;
+  document.getElementById("display-name").value = d.name;
+  document.getElementById("display-location").value = d.location;
+  document.getElementById("display-type").value = d.type;
+  document.getElementById("display-status").value = d.status;
+  document.getElementById("display-modal-title").textContent = "Edit Display";
 
-  openModal('modal-add-display');
+  openModal("modal-add-display");
 }
 
 function clearDisplayForm() {
-  document.getElementById('edit-display-id').value = '';
-  document.getElementById('display-name').value = '';
-  document.getElementById('display-location').value = '';
-  document.getElementById('display-type').value = 'billboard';
-  document.getElementById('display-status').value = 'offline';
-  document.getElementById('display-modal-title').textContent = 'Add New Display';
+  document.getElementById("edit-display-id").value = "";
+  document.getElementById("display-name").value = "";
+  document.getElementById("display-location").value = "";
+  document.getElementById("display-type").value = "billboard";
+  document.getElementById("display-status").value = "offline";
+  document.getElementById("display-modal-title").textContent =
+    "Add New Display";
 }
 
 // ─── DELETE DISPLAY ───────────────────────────────────────────
 function promptDelete(id, name) {
   deleteTargetId = id;
-  document.getElementById('delete-display-name').textContent = name;
-  openModal('modal-delete');
+  document.getElementById("delete-display-name").textContent = name;
+  openModal("modal-delete");
 }
 
 async function confirmDelete() {
   if (!deleteTargetId) return;
-  const btn = document.getElementById('confirm-delete-btn');
-  setLoading(btn, true, 'Deleting...');
+  const btn = document.getElementById("confirm-delete-btn");
+  setLoading(btn, true, "Deleting...");
 
   try {
     await API.delete(`/displays/${deleteTargetId}`);
-    Toast.success('Display deleted.');
-    closeModal('modal-delete');
+    Toast.success("Display deleted.");
+    closeModal("modal-delete");
     deleteTargetId = null;
   } catch (err) {
-    Toast.error('Delete failed: ' + err.message);
+    Toast.error("Delete failed: " + err.message);
   } finally {
-    setLoading(btn, false, 'Delete');
+    setLoading(btn, false, "Delete");
   }
 }
 
 // ─── SIMULATOR ────────────────────────────────────────────────
 async function loadSimulator() {
   try {
-    const data = await API.get('/displays');
+    const data = await API.get("/displays");
     allDisplays = data.data;
     renderSimulator();
   } catch (err) {
-    Toast.error('Failed to load simulator: ' + err.message);
+    Toast.error("Failed to load simulator: " + err.message);
   }
 }
 
 function renderSimulator() {
-  const container = document.getElementById('simulator-panels');
+  const container = document.getElementById("simulator-panels");
   if (!container) return;
 
   if (!allDisplays.length) {
@@ -459,58 +511,63 @@ function renderSimulator() {
     return;
   }
 
-  container.innerHTML = allDisplays.map(d => `
+  container.innerHTML = allDisplays
+    .map(
+      (d) => `
     <div style="margin-bottom: 20px;" id="sim-${d._id}">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 8px;">
         <div style="display:flex; align-items:center; gap: 10px;">
-          <div style="width:8px;height:8px;border-radius:50%;background:${d.status === 'online' ? 'var(--green)' : d.status === 'maintenance' ? 'var(--amber)' : 'var(--red)'};box-shadow:0 0 8px currentColor;${d.status === 'online' ? 'animation:blink 1.5s ease-in-out infinite' : ''}"></div>
+          <div style="width:8px;height:8px;border-radius:50%;background:${d.status === "online" ? "var(--green)" : d.status === "maintenance" ? "var(--amber)" : "var(--red)"};box-shadow:0 0 8px currentColor;${d.status === "online" ? "animation:blink 1.5s ease-in-out infinite" : ""}"></div>
           <span style="font-family:var(--font-display); font-weight:700; font-size:15px; text-transform:uppercase; letter-spacing:0.05em">${d.name}</span>
           ${statusBadge(d.status)}
         </div>
         <div style="display:flex;align-items:center;gap:8px">
           <span style="font-size:11px; color:var(--text-muted); font-family:var(--font-mono)">📍 ${d.location}</span>
-          ${Auth.isAdmin() ? `<button class="btn btn-sm btn-outline" onclick="sendToDisplay('${d._id}', '${d.name.replace(/'/g, "\\'")}')">Send →</button>` : ''}
+          ${Auth.isAdmin() ? `<button class="btn btn-sm btn-outline" onclick="sendToDisplay('${d._id}', '${d.name.replace(/'/g, "\\'")}')">Send →</button>` : ""}
         </div>
       </div>
       <div class="led-bezel">
         <div class="led-bezel-top">
-          <span class="led-display-name">${d.type.replace('_', ' ').toUpperCase()} · ${d._id.slice(-8).toUpperCase()}</span>
+          <span class="led-display-name">${d.type.replace("_", " ").toUpperCase()} · ${d._id.slice(-8).toUpperCase()}</span>
           <div class="led-indicator">
-            <div class="led-power-dot ${d.status === 'online' ? 'on' : ''}" id="sim-dot-${d._id}"></div>
+            <div class="led-power-dot ${d.status === "online" ? "on" : ""}" id="sim-dot-${d._id}"></div>
             <span style="font-size:9px;color:#444;font-family:var(--font-mono)" id="sim-status-${d._id}">${d.status.toUpperCase()}</span>
           </div>
         </div>
         <div class="led-screen" id="sim-screen-${d._id}" style="min-height: 72px;">
           <div class="led-text-container">
             <div class="led-text" id="sim-text-${d._id}"
-              style="color:#${d.status === 'online' ? '00ff41' : d.status === 'maintenance' ? 'ffb800' : '222222'};
+              style="color:#${d.status === "online" ? "00ff41" : d.status === "maintenance" ? "ffb800" : "222222"};
                      font-size: 28px;
-                     animation-duration: ${d.status === 'online' ? '18' : '999'}s;">
-              ${d.status === 'online'
-                ? '● LIVE ● DISPLAY ONLINE ● READY TO RECEIVE BROADCAST ● LED CONTROL HUB v2.0 ●'
-                : d.status === 'maintenance'
-                  ? '⚙ UNIT UNDER MAINTENANCE — SCHEDULED RESTORATION PENDING ⚙'
-                  : '○ — DISPLAY OFFLINE — UNIT NOT RESPONDING — ○'
+                     animation-duration: ${d.status === "online" ? "18" : "999"}s;">
+              ${
+                d.status === "online"
+                  ? "● LIVE ● DISPLAY ONLINE ● READY TO RECEIVE BROADCAST ● LED CONTROL HUB v2.0 ●"
+                  : d.status === "maintenance"
+                    ? "⚙ UNIT UNDER MAINTENANCE — SCHEDULED RESTORATION PENDING ⚙"
+                    : "○ — DISPLAY OFFLINE — UNIT NOT RESPONDING — ○"
               }
             </div>
           </div>
         </div>
       </div>
     </div>
-  `).join('');
+  `,
+    )
+    .join("");
 
   // Listen for messages on each display
-  allDisplays.forEach(d => {
+  allDisplays.forEach((d) => {
     if (socket) {
-      socket.emit('display:join', d._id);
+      socket.emit("display:join", d._id);
       socket.off(`message:${d._id}`);
     }
   });
 
   // Global message handler
   if (socket) {
-    socket.off('message:new');
-    socket.on('message:new', ({ displayId, message }) => {
+    socket.off("message:new");
+    socket.on("message:new", ({ displayId, message }) => {
       updateSimulatorDisplay(displayId, message);
     });
   }
@@ -518,24 +575,26 @@ function renderSimulator() {
 
 function updateSimulatorDisplay(displayId, message) {
   const textEl = document.getElementById(`sim-text-${displayId}`);
-  const miniTextEl = document.querySelector(`#mini-screen-${displayId} .led-text`);
+  const miniTextEl = document.querySelector(
+    `#mini-screen-${displayId} .led-text`,
+  );
 
   const speedMultiplier = 11 - (message.style?.scrollSpeed || 5);
   const duration = speedMultiplier * 4;
 
   if (textEl) {
-    textEl.style.color = message.style?.color || '#00ff41';
-    textEl.style.fontSize = (message.style?.fontSize || 28) + 'px';
-    textEl.style.fontWeight = message.style?.bold ? 'bold' : 'normal';
-    textEl.style.animationDuration = duration + 's';
+    textEl.style.color = message.style?.color || "#00ff41";
+    textEl.style.fontSize = (message.style?.fontSize || 28) + "px";
+    textEl.style.fontWeight = message.style?.bold ? "bold" : "normal";
+    textEl.style.animationDuration = duration + "s";
     textEl.textContent = ` ● ${message.content} ● `;
-    textEl.style.filter = `drop-shadow(0 0 8px ${message.style?.color || '#00ff41'})`;
+    textEl.style.filter = `drop-shadow(0 0 8px ${message.style?.color || "#00ff41"})`;
   }
 
   if (miniTextEl) {
-    miniTextEl.style.color = message.style?.color || '#00ff41';
+    miniTextEl.style.color = message.style?.color || "#00ff41";
     miniTextEl.textContent = ` ● ${message.content} ● `;
-    miniTextEl.style.animationDuration = (duration + 2) + 's';
+    miniTextEl.style.animationDuration = duration + 2 + "s";
   }
 
   // Screen background
@@ -552,7 +611,7 @@ function updateSimulatorStatus(display) {
   const statusText = document.getElementById(`sim-status-${display._id}`);
 
   if (dot) {
-    dot.className = `led-power-dot ${display.status === 'online' ? 'on' : ''}`;
+    dot.className = `led-power-dot ${display.status === "online" ? "on" : ""}`;
   }
   if (statusText) {
     statusText.textContent = display.status.toUpperCase();
@@ -562,14 +621,16 @@ function updateSimulatorStatus(display) {
 // ─── COMPOSE ──────────────────────────────────────────────────
 async function loadComposeDisplays() {
   try {
-    const data = await API.get('/displays');
+    const data = await API.get("/displays");
     allDisplays = data.data;
     renderDisplayCheckboxes();
-  } catch (err) { Toast.error('Failed to load displays.'); }
+  } catch (err) {
+    Toast.error("Failed to load displays.");
+  }
 }
 
 function renderDisplayCheckboxes() {
-  const container = document.getElementById('display-checkboxes');
+  const container = document.getElementById("display-checkboxes");
   if (!container) return;
 
   if (!allDisplays.length) {
@@ -577,7 +638,9 @@ function renderDisplayCheckboxes() {
     return;
   }
 
-  container.innerHTML = allDisplays.map(d => `
+  container.innerHTML = allDisplays
+    .map(
+      (d) => `
     <label style="display:flex; align-items:center; gap:10px; padding: 8px 12px; background: var(--bg-deep); border: 1px solid var(--border); border-radius: 3px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.borderColor='var(--green-dim)'" onmouseout="this.style.borderColor='var(--border)'">
       <input type="checkbox" value="${d._id}" style="accent-color: var(--green); width: 14px; height: 14px;" />
       <div style="flex:1">
@@ -586,122 +649,170 @@ function renderDisplayCheckboxes() {
       </div>
       ${statusBadge(d.status)}
     </label>
-  `).join('');
+  `,
+    )
+    .join("");
 }
 
 // Quick send to specific display
 function sendToDisplay(displayId, displayName) {
-  showSection('compose');
+  showSection("compose");
   setTimeout(() => {
-    const cb = document.querySelector(`#display-checkboxes input[value="${displayId}"]`);
+    const cb = document.querySelector(
+      `#display-checkboxes input[value="${displayId}"]`,
+    );
     if (cb) cb.checked = true;
-    document.getElementById('msg-content').focus();
+    document.getElementById("msg-content").focus();
     Toast.info(`Targeted: ${displayName}`);
   }, 200);
 }
 
 function getMessagePayload() {
-  const content = document.getElementById('msg-content').value.trim();
-  const speed = parseInt(document.getElementById('scroll-speed').value);
-  const fontSize = parseInt(document.getElementById('font-size').value);
-  const targetDisplays = Array.from(document.querySelectorAll('#display-checkboxes input:checked')).map(cb => cb.value);
+  const content = document.getElementById("msg-content").value.trim();
+  const speed = parseInt(document.getElementById("scroll-speed").value);
+  const fontSize = parseInt(document.getElementById("font-size").value);
+  const targetDisplays = Array.from(
+    document.querySelectorAll("#display-checkboxes input:checked"),
+  ).map((cb) => cb.value);
 
-  return { content, targetDisplays, style: { color: selectedColor, backgroundColor: selectedBg, scrollSpeed: speed, fontSize } };
+  return {
+    content,
+    targetDisplays,
+    style: {
+      color: selectedColor,
+      backgroundColor: selectedBg,
+      scrollSpeed: speed,
+      fontSize,
+    },
+  };
 }
 
 async function sendMessage() {
   const payload = getMessagePayload();
 
-  if (!payload.content) { Toast.warning('Message content is required.'); return; }
-  if (!payload.targetDisplays.length) { Toast.warning('Select at least one target display.'); return; }
+  if (!payload.content) {
+    Toast.warning("Message content is required.");
+    return;
+  }
+  if (!payload.targetDisplays.length) {
+    Toast.warning("Select at least one target display.");
+    return;
+  }
 
   try {
-    await API.post('/messages/send', payload);
-    Toast.success(`✅ Message sent to ${payload.targetDisplays.length} display(s)!`);
-    document.getElementById('msg-content').value = '';
-    document.querySelectorAll('#display-checkboxes input').forEach(cb => cb.checked = false);
+    await API.post("/messages/send", payload);
+    Toast.success(
+      `✅ Message sent to ${payload.targetDisplays.length} display(s)!`,
+    );
+    document.getElementById("msg-content").value = "";
+    document
+      .querySelectorAll("#display-checkboxes input")
+      .forEach((cb) => (cb.checked = false));
     updatePreview();
     loadStats();
   } catch (err) {
-    Toast.error('Send failed: ' + err.message);
+    Toast.error("Send failed: " + err.message);
   }
 }
 
 async function scheduleMessage() {
   const payload = getMessagePayload();
-  const scheduledFor = document.getElementById('schedule-datetime').value;
-  const expiresAt = document.getElementById('schedule-expires').value;
+  const scheduledFor = document.getElementById("schedule-datetime").value;
+  const expiresAt = document.getElementById("schedule-expires").value;
 
-  if (!payload.content) { Toast.warning('Message content is required.'); return; }
-  if (!payload.targetDisplays.length) { Toast.warning('Select at least one target display.'); return; }
-  if (!scheduledFor) { Toast.warning('Please select a schedule date/time.'); return; }
+  if (!payload.content) {
+    Toast.warning("Message content is required.");
+    return;
+  }
+  if (!payload.targetDisplays.length) {
+    Toast.warning("Select at least one target display.");
+    return;
+  }
+  if (!scheduledFor) {
+    Toast.warning("Please select a schedule date/time.");
+    return;
+  }
 
   try {
-    await API.post('/messages/schedule', { ...payload, scheduledFor, expiresAt: expiresAt || undefined });
-    Toast.success('⏰ Message scheduled successfully!');
-    closeModal('modal-schedule');
+    await API.post("/messages/schedule", {
+      ...payload,
+      scheduledFor,
+      expiresAt: expiresAt || undefined,
+    });
+    Toast.success("⏰ Message scheduled successfully!");
+    closeModal("modal-schedule");
     loadStats();
   } catch (err) {
-    Toast.error('Schedule failed: ' + err.message);
+    Toast.error("Schedule failed: " + err.message);
   }
 }
 
 // ─── STYLE CONTROLS ───────────────────────────────────────────
 function selectColor(el) {
-  document.querySelectorAll('#color-options .color-swatch').forEach(s => s.classList.remove('selected'));
-  el.classList.add('selected');
+  document
+    .querySelectorAll("#color-options .color-swatch")
+    .forEach((s) => s.classList.remove("selected"));
+  el.classList.add("selected");
   selectedColor = el.dataset.color;
   updatePreview();
 }
 
 function setCustomColor(color) {
   selectedColor = color;
-  document.querySelectorAll('#color-options .color-swatch').forEach(s => s.classList.remove('selected'));
+  document
+    .querySelectorAll("#color-options .color-swatch")
+    .forEach((s) => s.classList.remove("selected"));
   updatePreview();
 }
 
 function selectBg(el) {
-  document.querySelectorAll('[data-bg]').forEach(s => s.classList.remove('selected'));
-  el.classList.add('selected');
+  document
+    .querySelectorAll("[data-bg]")
+    .forEach((s) => s.classList.remove("selected"));
+  el.classList.add("selected");
   selectedBg = el.dataset.bg;
   updatePreview();
 }
 
 function updateSpeed(val) {
-  document.getElementById('speed-value').textContent = val;
+  document.getElementById("speed-value").textContent = val;
   updatePreview();
 }
 
 function updateFontSize(val) {
-  document.getElementById('fontsize-value').textContent = val + 'px';
+  document.getElementById("fontsize-value").textContent = val + "px";
   updatePreview();
 }
 
 function updatePreview() {
-  const content = document.getElementById('msg-content')?.value || '← Type your message above to preview';
-  const speed = parseInt(document.getElementById('scroll-speed')?.value || 5);
-  const fontSize = parseInt(document.getElementById('font-size')?.value || 32);
-  const previewText = document.getElementById('preview-text');
-  const previewScreen = document.getElementById('preview-screen');
+  const content =
+    document.getElementById("msg-content")?.value ||
+    "← Type your message above to preview";
+  const speed = parseInt(document.getElementById("scroll-speed")?.value || 5);
+  const fontSize = parseInt(document.getElementById("font-size")?.value || 32);
+  const previewText = document.getElementById("preview-text");
+  const previewScreen = document.getElementById("preview-screen");
 
   if (!previewText) return;
 
   const duration = (11 - speed) * 3;
-  previewText.textContent = content ? ` ● ${content} ● ` : '← Type your message above to preview';
+  previewText.textContent = content
+    ? ` ● ${content} ● `
+    : "← Type your message above to preview";
   previewText.style.color = selectedColor;
-  previewText.style.fontSize = Math.min(fontSize, 36) + 'px';
-  previewText.style.animationDuration = duration + 's';
+  previewText.style.fontSize = Math.min(fontSize, 36) + "px";
+  previewText.style.animationDuration = duration + "s";
   previewText.style.filter = `drop-shadow(0 0 8px ${selectedColor})`;
   if (previewScreen) previewScreen.style.background = selectedBg;
 }
 
 // ─── SCHEDULED MESSAGES ───────────────────────────────────────
 async function loadScheduled() {
-  const container = document.getElementById('scheduled-list');
+  const container = document.getElementById("scheduled-list");
   if (!container) return;
 
   try {
-    const data = await API.get('/messages/scheduled');
+    const data = await API.get("/messages/scheduled");
     const msgs = data.data;
 
     if (!msgs.length) {
@@ -714,7 +825,9 @@ async function loadScheduled() {
       return;
     }
 
-    container.innerHTML = msgs.map(m => `
+    container.innerHTML = msgs
+      .map(
+        (m) => `
       <div style="padding: 16px 20px; border-bottom: 1px solid var(--border); display:flex; align-items:flex-start; justify-content:space-between; gap: 16px;">
         <div style="flex:1">
           <div style="font-family:var(--font-mono);font-size:14px;color:var(--green);margin-bottom:6px;">${m.content}</div>
@@ -725,12 +838,14 @@ async function loadScheduled() {
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
           ${statusBadge(m.status)}
-          <div style="width:20px;height:20px;border-radius:2px" style="background:${m.style?.color || '#00ff41'}">
-            <div style="width:100%;height:100%;border-radius:2px;background:${m.style?.color || '#00ff41'};opacity:0.8"></div>
+          <div style="width:20px;height:20px;border-radius:2px" style="background:${m.style?.color || "#00ff41"}">
+            <div style="width:100%;height:100%;border-radius:2px;background:${m.style?.color || "#00ff41"};opacity:0.8"></div>
           </div>
         </div>
       </div>
-    `).join('');
+    `,
+      )
+      .join("");
   } catch (err) {
     container.innerHTML = `<div style="padding:20px;color:var(--red)">Failed to load: ${err.message}</div>`;
   }
@@ -738,14 +853,16 @@ async function loadScheduled() {
 
 // ─── MESSAGE LOGS ─────────────────────────────────────────────
 async function loadLogs() {
-  const tbody = document.getElementById('logs-table-body');
+  const tbody = document.getElementById("logs-table-body");
   if (!tbody) return;
 
   tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:30px"><div class="spinner" style="margin:0 auto"></div></td></tr>`;
 
   try {
-    const status = document.getElementById('log-status-filter')?.value || '';
-    const data = await API.get(`/messages/logs?limit=50${status ? '&status=' + status : ''}`);
+    const status = document.getElementById("log-status-filter")?.value || "";
+    const data = await API.get(
+      `/messages/logs?limit=50${status ? "&status=" + status : ""}`,
+    );
     const msgs = data.data;
 
     if (!msgs.length) {
@@ -753,7 +870,9 @@ async function loadLogs() {
       return;
     }
 
-    tbody.innerHTML = msgs.map(m => `
+    tbody.innerHTML = msgs
+      .map(
+        (m) => `
       <tr>
         <td>
           <div style="font-family:var(--font-mono);font-size:12px;color:var(--green);max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
@@ -761,13 +880,13 @@ async function loadLogs() {
         </td>
         <td>
           <div style="display:flex;align-items:center;gap:6px;">
-            <div style="width:12px;height:12px;border-radius:2px;background:${m.style?.color || '#00ff41'};box-shadow:0 0 4px ${m.style?.color || '#00ff41'}"></div>
+            <div style="width:12px;height:12px;border-radius:2px;background:${m.style?.color || "#00ff41"};box-shadow:0 0 4px ${m.style?.color || "#00ff41"}"></div>
             <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">spd:${m.style?.scrollSpeed || 5}</span>
           </div>
         </td>
         <td>
           <span style="font-size:12px;color:var(--text-secondary);font-family:var(--font-mono)">
-            ${m.targetDisplays?.map(d => d.name || d).join(', ') || '—'}
+            ${m.targetDisplays?.map((d) => d.name || d).join(", ") || "—"}
           </span>
         </td>
         <td>${statusBadge(m.status)}</td>
@@ -775,7 +894,9 @@ async function loadLogs() {
           ${Time.format(m.sentAt || m.createdAt)}
         </td>
       </tr>
-    `).join('');
+    `,
+      )
+      .join("");
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--red)">${err.message}</td></tr>`;
   }
@@ -783,22 +904,22 @@ async function loadLogs() {
 
 // ─── FULL ACTIVITY LOG ────────────────────────────────────────
 async function loadActivityLogs() {
-  const container = document.getElementById('full-activity-log');
+  const container = document.getElementById("full-activity-log");
   if (!container) return;
 
   container.innerHTML = `<div style="padding:20px;text-align:center"><div class="spinner" style="margin:0 auto"></div></div>`;
 
   try {
-    const data = await API.get('/activity-logs?limit=100');
-    container.innerHTML = '';
-    data.data.forEach(log => {
-      const el = document.createElement('div');
-      el.className = `activity-item ${log.severity || 'info'}`;
+    const data = await API.get("/activity-logs?limit=100");
+    container.innerHTML = "";
+    data.data.forEach((log) => {
+      const el = document.createElement("div");
+      el.className = `activity-item ${log.severity || "info"}`;
       el.innerHTML = `
         <div class="activity-dot"></div>
         <div class="activity-content">
           <div class="activity-action">${log.action}</div>
-          <div class="activity-details">${log.details || ''} ${log.performedBy?.email ? '· ' + log.performedBy.email : ''}</div>
+          <div class="activity-details">${log.details || ""} ${log.performedBy?.email ? "· " + log.performedBy.email : ""}</div>
         </div>
         <div class="activity-time" style="white-space:nowrap;min-width:80px;text-align:right">${Time.format(log.timestamp)}</div>
       `;
@@ -814,17 +935,40 @@ async function loadActivityLogs() {
 }
 
 // ─── SIDEBAR TOGGLE (MOBILE) ──────────────────────────────────
-function toggleSidebar() {
-  document.getElementById('sidebar').classList.toggle('open');
+function toggleSidebar(forceState) {
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("sidebar-backdrop");
+  const isOpen =
+    typeof forceState === "boolean"
+      ? forceState
+      : !sidebar.classList.contains("open");
+  sidebar.classList.toggle("open", isOpen);
+  backdrop.classList.toggle("active", isOpen);
 }
 
-// Responsive: show hamburger on small screens
-if (window.innerWidth <= 768) {
-  document.getElementById('sidebar-toggle').style.display = 'flex';
+function closeSidebar() {
+  toggleSidebar(false);
 }
+
+function adaptSidebarUI() {
+  const toggleBtn = document.getElementById("sidebar-toggle");
+  if (!toggleBtn) return;
+
+  if (window.innerWidth <= 768) {
+    toggleBtn.style.display = "flex";
+    document.querySelector(".main-content").classList.add("mobile-view");
+  } else {
+    toggleBtn.style.display = "none";
+    document.querySelector(".main-content").classList.remove("mobile-view");
+    toggleSidebar(false);
+  }
+}
+
+window.addEventListener("resize", adaptSidebarUI);
+window.addEventListener("load", adaptSidebarUI);
 
 // ─── MIN-WIDTH FOR SCHEDULE DATETIME ─────────────────────────
-const dtInput = document.getElementById('schedule-datetime');
+const dtInput = document.getElementById("schedule-datetime");
 if (dtInput) {
   const now = new Date();
   now.setMinutes(now.getMinutes() + 5);
