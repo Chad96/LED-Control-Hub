@@ -13,6 +13,7 @@ const apiRoutes = require("./routes/api");
 const Message = require("./models/Message");
 const Display = require("./models/Display");
 const ActivityLog = require("./models/ActivityLog");
+const User = require("./models/User");
 
 const app = express();
 const server = http.createServer(app);
@@ -242,11 +243,66 @@ const seedDemoData = async () => {
   console.log("✅ Demo data seeded");
 };
 
+const ensureConfiguredAdminAccount = async () => {
+  const adminEmail = (process.env.ADMIN_EMAIL || process.env.ADMIN_EMAILS || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || "";
+
+  if (!adminEmail || !adminPassword) {
+    return;
+  }
+
+  let user = await User.findOne({ email: adminEmail });
+
+  if (!user) {
+    user = await User.create({
+      uid: `admin_${Date.now()}`,
+      email: adminEmail,
+      password: adminPassword,
+      displayName: adminEmail.split("@")[0],
+      role: "admin",
+    });
+    console.log(`✅ Admin account created for ${adminEmail}`);
+    return;
+  }
+
+  let changed = false;
+
+  if (user.role !== "admin") {
+    user.role = "admin";
+    changed = true;
+  }
+
+  if (!user.password) {
+    user.password = adminPassword;
+    changed = true;
+  } else {
+    let matches = false;
+    try {
+      matches = await user.comparePassword(adminPassword);
+    } catch (err) {
+      matches = false;
+    }
+    if (!matches) {
+      user.password = adminPassword;
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    await user.save();
+    console.log(`✅ Admin account updated for ${adminEmail}`);
+  }
+};
+
 // ─── START SERVER ─────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
 
 (async () => {
   await connectDB();
+  await ensureConfiguredAdminAccount();
   await seedDemoData();
 
   server.listen(PORT, () => {

@@ -181,6 +181,24 @@
               </svg>
               Message Logs
             </a>
+            <a
+              class="nav-item admin-only"
+              data-section="users"
+              onclick="showSection('users')"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <path d="M20 8v6" />
+                <path d="M23 11h-6" />
+              </svg>
+              Admin Users
+            </a>
           </div>
         </nav>
 
@@ -264,6 +282,12 @@
                 <line x1="5" y1="12" x2="19" y2="12" />
               </svg>
               New Message
+            </button>
+            <button
+              class="btn btn-outline btn-sm admin-only"
+              onclick="showSection('users')"
+            >
+              Users
             </button>
           </div>
         </header>
@@ -1071,6 +1095,59 @@
                         "
                       >
                         Loading...
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═══ SECTION: ADMIN USERS ═══════════════════════ -->
+          <div id="section-users" class="section">
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="8.5" cy="7" r="4" />
+                    <path d="M20 8v6" />
+                    <path d="M23 11h-6" />
+                  </svg>
+                  Admin User Management
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="loadUsers()">
+                  Refresh
+                </button>
+              </div>
+              <div style="overflow-x: auto">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Email</th>
+                      <th>Display Name</th>
+                      <th>Current Role</th>
+                      <th>Created</th>
+                      <th>Last Login</th>
+                      <th>Change Role</th>
+                    </tr>
+                  </thead>
+                  <tbody id="users-table-body">
+                    <tr>
+                      <td
+                        colspan="6"
+                        style="
+                          text-align: center;
+                          padding: 30px;
+                          color: var(--text-muted);
+                        "
+                      >
+                        Loading users...
                       </td>
                     </tr>
                   </tbody>

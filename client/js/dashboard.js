@@ -21,6 +21,7 @@ const sectionTitles = {
   compose: "Compose Message",
   schedule: "Scheduled Broadcasts",
   logs: "Message Logs",
+  users: "Admin Users",
   activity: "Activity Log",
 };
 
@@ -47,6 +48,7 @@ function showSection(id) {
   if (id === "compose") loadComposeDisplays();
   if (id === "schedule") loadScheduled();
   if (id === "logs") loadLogs();
+  if (id === "users") loadUsers();
   if (id === "activity") loadActivityLogs();
 
   // Reset activity badge when visiting activity
@@ -919,6 +921,74 @@ async function loadLogs() {
       .join("");
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--red)">${err.message}</td></tr>`;
+  }
+}
+
+// ─── ADMIN USERS ─────────────────────────────────────────────
+async function loadUsers() {
+  const tbody = document.getElementById("users-table-body");
+  if (!tbody) return;
+
+  if (!Auth.isAdmin()) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--red)">Admin access required.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px"><div class="spinner" style="margin:0 auto"></div></td></tr>`;
+
+  try {
+    const data = await API.get("/auth/users");
+    const users = data.data || [];
+
+    if (!users.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-muted)">No users found.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = users
+      .map((u) => {
+        const selfTag = u.uid === Auth.user?.uid ? " (you)" : "";
+        return `
+          <tr>
+            <td style="font-family:var(--font-mono);font-size:12px">${u.email}${selfTag}</td>
+            <td>${u.displayName || "—"}</td>
+            <td>${statusBadge(u.role === "admin" ? "active" : "draft")}<span style="margin-left:8px;text-transform:uppercase;font-size:10px;color:var(--text-secondary);font-family:var(--font-mono)">${u.role}</span></td>
+            <td style="white-space:nowrap;font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">${Time.format(u.createdAt)}</td>
+            <td style="white-space:nowrap;font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">${Time.format(u.lastLogin)}</td>
+            <td>
+              <select class="filter-select" onchange="changeUserRole('${u.uid}', this.value)">
+                <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin</option>
+                <option value="user" ${u.role === "user" ? "selected" : ""}>User</option>
+              </select>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--red)">${err.message}</td></tr>`;
+  }
+}
+
+async function changeUserRole(uid, role) {
+  try {
+    await API.put(`/auth/users/${uid}/role`, { role });
+    Toast.success(`User role updated to ${role.toUpperCase()}.`);
+
+    if (Auth.user?.uid === uid) {
+      Auth.user.role = role;
+      localStorage.setItem("led_user", JSON.stringify(Auth.user));
+      setupUser();
+      if (role !== "admin") {
+        showSection("dashboard");
+      }
+    }
+
+    applyRoleUI();
+    loadUsers();
+  } catch (err) {
+    Toast.error("Failed to update role: " + err.message);
+    loadUsers();
   }
 }
 
