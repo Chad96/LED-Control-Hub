@@ -619,6 +619,15 @@ body::before {
   filter: drop-shadow(0 0 4px var(--green));
 }
 
+/* Section tab behavior */
+.section {
+  display: none;
+}
+
+.section.active {
+  display: block;
+}
+
 .nav-badge {
   margin-left: auto;
   background: rgba(0, 255, 65, 0.15);

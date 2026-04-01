@@ -68,6 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadStats();
   loadDashboardDisplays();
   loadActivityWidget();
+  loadSimulator();
   startClock();
   applyRoleUI();
 });
@@ -503,17 +504,27 @@ async function loadSimulator() {
 }
 
 function renderSimulator() {
-  const container = document.getElementById("simulator-panels");
-  if (!container) return;
+  const fullContainer = document.getElementById("simulator-panels");
+  const dashboardContainer = document.getElementById(
+    "dashboard-simulator-panels",
+  );
+
+  if (!fullContainer && !dashboardContainer) return;
 
   if (!allDisplays.length) {
-    container.innerHTML = `<div class="empty-state"><p>No displays to simulate. Add displays first.</p></div>`;
+    if (fullContainer) {
+      fullContainer.innerHTML = `<div class="empty-state"><p>No displays to simulate. Add displays first.</p></div>`;
+    }
+    if (dashboardContainer) {
+      dashboardContainer.innerHTML = `<div class="empty-state"><p>No displays to simulate. Add displays first.</p></div>`;
+    }
     return;
   }
 
-  container.innerHTML = allDisplays
-    .map(
-      (d) => `
+  const buildSimulatorMarkup = (displays) =>
+    displays
+      .map(
+        (d) => `
     <div style="margin-bottom: 20px;" id="sim-${d._id}">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 8px;">
         <div style="display:flex; align-items:center; gap: 10px;">
@@ -553,8 +564,17 @@ function renderSimulator() {
       </div>
     </div>
   `,
-    )
-    .join("");
+      )
+      .join("");
+
+  if (fullContainer) {
+    fullContainer.innerHTML = buildSimulatorMarkup(allDisplays);
+  }
+
+  if (dashboardContainer) {
+    const dashboardDisplays = allDisplays.slice(0, 2);
+    dashboardContainer.innerHTML = buildSimulatorMarkup(dashboardDisplays);
+  }
 
   // Listen for messages on each display
   allDisplays.forEach((d) => {
